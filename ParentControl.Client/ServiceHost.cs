@@ -486,7 +486,7 @@ internal sealed class ServiceHost : IDisposable
             case "override":
                 maintenanceUntilTick = 0;
                 state.ManualOverride = command.ManualOverride;
-                if (command.ManualOverride == true) state.UserPaused = false;
+                if (command.ManualOverride != false) state.UserPaused = false;
                 Log("Ручной режим: " + (command.ManualOverride switch { true => "разрешить", false => "блокировать", null => "автоматически" })); break;
             case "warning":
                 if (command.WarningMinutes is < 0 or > 1440) return new() { Error = "Warning minutes must be 0–1440" };

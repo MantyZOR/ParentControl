@@ -481,9 +481,11 @@
                                 <Button Grid.Row="1" Grid.Column="6" Content="Добавить интервал" Click="AddWindow_Click"
                                         Height="44" FontSize="13" Padding="7,7" Margin="0"/>
                             </Grid>
+                            <Button x:Name="ReplaceWindow" Content="Заменить выбранный интервал" IsEnabled="False"
+                                    Click="ReplaceWindow_Click" Style="{StaticResource SoftButton}" Margin="0,8,0,0"/>
                             <TextBlock Text="Подготовленные интервалы" Style="{StaticResource Label}" Margin="0,12,0,5"/>
                             <Border BorderBrush="#D3DCDA" BorderThickness="1" CornerRadius="10" Padding="8">
-                                <ListBox x:Name="ScheduleList" MinHeight="46" MaxHeight="140" BorderThickness="0" Background="Transparent"/>
+                                <ListBox x:Name="ScheduleList" SelectionChanged="ScheduleSelectionChanged" MinHeight="46" MaxHeight="140" BorderThickness="0" Background="Transparent"/>
                             </Border>
                             <Grid Margin="0,12,0,10">
                                 <Grid.ColumnDefinitions>
@@ -506,7 +508,7 @@
                             <TextBlock Text="Правила получения минут" Style="{StaticResource SectionTitle}"/>
                             <TextBlock Text="Напишите квоты и условия для этого ПК. Поддерживаются заголовки #, списки -, выделение **жирным** и *курсивом*. После отправки текст хранится на Client и виден на экране блокировки."
                                        Style="{StaticResource Help}"/>
-                            <TextBox x:Name="RulesInput" Height="210" MaxLength="12000" AcceptsReturn="True"
+                            <TextBox x:Name="RulesInput" PreviewKeyDown="RulesKeyDown" Height="210" MaxLength="12000" AcceptsReturn="True"
                                      TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
                                      FontFamily="Consolas" FontSize="14" TextChanged="RulesInput_TextChanged"/>
                             <WrapPanel Margin="0,6,0,0">

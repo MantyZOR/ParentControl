@@ -279,7 +279,25 @@ public partial class MainWindow : Window
         if (SliderText != null) SliderText.Text = $"{(int)e.NewValue} ч = {(int)e.NewValue * 60} мин";
     }
 
-    private void AddWindow_Click(object sender, RoutedEventArgs e)
+    private void ScheduleSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var index = ScheduleList.SelectedIndex;
+        ReplaceWindow.IsEnabled = index >= 0 && index < scheduleDraft.Count;
+        if (!ReplaceWindow.IsEnabled) return;
+        var window = scheduleDraft[index];
+        DayCombo.SelectedIndex = (window.Day + 6) % 7;
+        StartTimeInput.Text = $"{window.StartMinute / 60:00}:{window.StartMinute % 60:00}";
+        EndTimeInput.Text = $"{window.EndMinute / 60:00}:{window.EndMinute % 60:00}";
+    }
+
+    private void AddWindow_Click(object sender, RoutedEventArgs e) => SaveWindow(-1);
+
+    private void ReplaceWindow_Click(object sender, RoutedEventArgs e)
+    {
+        if (ScheduleList.SelectedIndex >= 0) SaveWindow(ScheduleList.SelectedIndex);
+    }
+
+    private void SaveWindow(int index)
     {
         try
         {
@@ -290,8 +308,9 @@ public partial class MainWindow : Window
             var b = end.Hour * 60 + end.Minute;
             if (a >= b) throw new InvalidOperationException("Время «До» должно быть позже времени «С».");
             var day = (DayCombo.SelectedIndex + 1) % 7;
-            if (scheduleDraft.Any(w => w.Day == day && a < w.EndMinute && b > w.StartMinute))
+            if (scheduleDraft.Where((_, i) => i != index).Any(w => w.Day == day && a < w.EndMinute && b > w.StartMinute))
                 throw new InvalidOperationException("Этот интервал пересекается с уже добавленным интервалом того же дня.");
+            if (index >= 0) scheduleDraft.RemoveAt(index);
             scheduleDraft.Add(new TimeWindow { Day = day, StartMinute = a, EndMinute = b });
             scheduleDraft.Sort((x, y) => x.Day == y.Day ? x.StartMinute.CompareTo(y.StartMinute) : ((x.Day + 6) % 7).CompareTo((y.Day + 6) % 7));
             RenderSchedule();
@@ -319,6 +338,16 @@ public partial class MainWindow : Window
     private void RenderSchedule()
     {
         ScheduleList.ItemsSource = scheduleDraft.Select(w => $"{DayName(w.Day)}  {w.StartMinute / 60:00}:{w.StartMinute % 60:00}–{w.EndMinute / 60:00}:{w.EndMinute % 60:00}").ToList();
+    }
+
+    private void RulesKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.Shift) return;
+        e.Handled = true;
+        var start = RulesInput.SelectionStart;
+        if (RulesInput.Text.Length - RulesInput.SelectionLength + 2 > RulesInput.MaxLength) return;
+        RulesInput.SelectedText = Environment.NewLine;
+        RulesInput.Select(start + Environment.NewLine.Length, 0);
     }
 
     private static string NormalizeRules(string text) =>
@@ -481,7 +510,9 @@ public partial class MainWindow : Window
     private void UpdatePromoList(ManagedClient client)
     {
         var selectedHashes = PromoList.SelectedItems.Cast<PromoListItem>().Select(x => x.Record.Hash).ToHashSet();
-        var rows = client.PromoRecords.OrderByDescending(p => p.CreatedUtc)
+        var rows = client.PromoRecords
+            .Where(p => p.DeletedUtc is null && p.RemainingUses > 0)
+            .OrderByDescending(p => p.CreatedUtc)
             .Select(p => new PromoListItem(p, p.Code.Length > 0 ? p.Code : $"••••-{p.Label}", PromoStatus(p, client)))
             .ToList();
         PromoList.ItemsSource = rows;
@@ -865,7 +896,7 @@ public partial class MainWindow : Window
         ClientAddressText.Text = "Адрес: " + client.Host +
             (client.LocalAddress.Length > 0 ? " · через адаптер " + client.LocalAddress : "");
         BalanceText.Text = client.LastStatus is { } status
-            ? $"Остаток: {(status.BalanceSeconds + 59) / 60} мин  ·  {(status.PromoTrackingVersion >= 1 && !status.ProtectionArmed ? "защита ещё не включена" : status.UserPaused ? "пауза по желанию пользователя" : status.Allowed ? "доступ открыт" : "заблокирован")}{(status.ClockWarning ? "  ·  проверка часов" : "")}{(status.MaintenanceSeconds > 0 ? $"  ·  техобслуживание: {(status.MaintenanceSeconds + 59) / 60} мин" : "")}{(client.StateResetWarning ? "  ·  журнал клиента сброшен" : "")}" : "Остаток: —";
+            ? $"Остаток: {(status.BalanceSeconds + 59) / 60} мин  ·  {(status.PromoTrackingVersion >= 1 && !status.ProtectionArmed ? "защита ещё не включена" : status.Allowed ? "доступ открыт" : status.ManualOverride == false ? "ручная блокировка" : status.UserPaused ? "пауза · нажмите «Продолжить работу» на клиенте" : status.BalanceSeconds <= 0 ? "нет минут" : !status.ClockWarning && status.Schedule.Count > 0 ? "вне расписания" : "заблокирован")}{(status.ClockWarning ? "  ·  проверка часов" : "")}{(status.MaintenanceSeconds > 0 ? $"  ·  техобслуживание: {(status.MaintenanceSeconds + 59) / 60} мин" : "")}{(client.StateResetWarning ? "  ·  журнал клиента сброшен" : "")}" : "Остаток: —";
         QueueText.Text = $"В очереди: {client.Pending.Count}" +
             (client.Pending.Any(c => c.Type == "subtract") && client.LastStatus?.SupportsBalanceSubtraction == false
                 ? " · для списания минут обновите Client"

@@ -420,11 +420,9 @@ if (!(await Post<ClientStatus>("status")).UserPaused)
     throw new Exception("Denied resume cleared the saved pause");
 if (!(await Post<CommandResult>("command", new Command { Type = "override", ManualOverride = null })).Ok)
     throw new Exception("Automatic mode after held grant failed");
-using (var grantedResume = await http.PostAsync("http://localhost:48731/public/resume", new StringContent("")))
-    if (!(await grantedResume.Content.ReadAsStringAsync()).Contains("\"ok\":true"))
-        throw new Exception("Resume after held grant failed");
-if ((await Post<ClientStatus>("status")).UserPaused)
-    throw new Exception("Successful resume kept the bank paused");
+var restoredAuto = await Post<ClientStatus>("status");
+if (restoredAuto.UserPaused || !restoredAuto.Allowed || restoredAuto.ManualOverride != null)
+    throw new Exception("Automatic mode did not resume available time");
 if (!(await Post<CommandResult>("command", new Command { Type = "subtract", Minutes = 1440 })).Ok)
     throw new Exception("Clearing the test bank failed");
 var heldPromoCode = Wire.NewPromo();
